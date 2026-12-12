@@ -122,18 +122,23 @@ func collectTrigger() {
 			triggerParams["WFArrangementMode"] = "Any"
 		}
 	case "app":
-		if !strings.Contains(lookAheadUntil('\n'), " ") {
-			parserError("Expected app state and app bundle identifier(s)")
+		var list = valueList{name: "app state", list: &validAppStates}
+		// Without apps, the user picks them in Shortcuts when they turn the automation on.
+		var hasApps = strings.Contains(strings.TrimSpace(lookAheadUntil('\n')), " ")
+		var until = '\n'
+		if hasApps {
+			until = ' '
 		}
 
-		var list = valueList{name: "app state", list: &validAppStates}
 		// Opened is the default, which Shortcuts writes by leaving WFAppState out.
-		if list.parse(' ') == "closed" {
+		if list.parse(until) == "closed" {
 			triggerParams["WFAppState"] = "closed"
 		}
-		advance()
 
-		triggerParams["WFSelectedApps"] = collectTriggerApps()
+		if hasApps {
+			advance()
+			triggerParams["WFSelectedApps"] = collectTriggerApps()
+		}
 	}
 
 	var triggerUUID = createUUID(&collectIdentifier)

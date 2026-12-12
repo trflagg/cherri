@@ -48,6 +48,9 @@
 #trigger app closed com.reddit.Reddit 2TDUX39LX8
 #trigger app opened music
 #trigger app closed com.reddit.Reddit 2TDUX39LX8, com.burbn.instagram 777W53UFB2, music
+// no apps: chosen in Shortcuts
+#trigger app opened
+#trigger app closed
 
 alert("Automation ran")
 
