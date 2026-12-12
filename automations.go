@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -27,6 +28,7 @@ var triggerIdentifiers = map[string]string{
 	"airplaneMode": "WFAirplaneModeTrigger",
 	"lowPowerMode": "WFLowPowerModeTrigger",
 	"duo":          "WFMultiTaskingArrangementTrigger",
+	"app":          "WFAppInFocusTrigger",
 }
 
 var validScreenshotLocations = []string{"photos", "files", "clipboard"}
@@ -35,6 +37,8 @@ var validWifiConnectionStatus = []string{"joined", "disconnected", "both"}
 var validConnectionStatus = []string{"connect", "disconnect", "both"}
 var validToggleStates = []string{"on", "off", "both"}
 var validDuoScreenStates = []string{"open", "closed", "either"}
+var validAppStates = []string{"opened", "closed"}
+var teamIdentifierRegex = regexp.MustCompile(`^[A-Z0-9]{10}$`)
 
 func checkTriggerIdentifier(identifier string) {
 	if triggerIdentifiers[identifier] == "" {
@@ -117,6 +121,19 @@ func collectTrigger() {
 		case "either":
 			triggerParams["WFArrangementMode"] = "Any"
 		}
+	case "app":
+		if !strings.Contains(lookAheadUntil('\n'), " ") {
+			parserError("Expected app state and app bundle identifier(s)")
+		}
+
+		var list = valueList{name: "app state", list: &validAppStates}
+		// Opened is the default, which Shortcuts writes by leaving WFAppState out.
+		if list.parse(' ') == "closed" {
+			triggerParams["WFAppState"] = "closed"
+		}
+		advance()
+
+		triggerParams["WFSelectedApps"] = collectTriggerApps()
 	}
 
 	var triggerUUID = createUUID(&collectIdentifier)
@@ -126,6 +143,48 @@ func collectTrigger() {
 		WFTriggerSerializedParameters: triggerParams,
 		WFTriggerUUID:                 triggerUUID,
 	})
+}
+
+// collectTriggerApps reads comma-separated apps, each a bundle identifier followed by the app's
+// team identifier. Shortcuts stores a single app as a dictionary and several as an array.
+func collectTriggerApps() any {
+	var apps []map[string]any
+	for {
+		var stop = '\n'
+		if strings.Contains(lookAheadUntil('\n'), ",") {
+			stop = ','
+		}
+
+		var app = strings.Fields(collectUntil(stop))
+		if len(app) == 0 || len(app) > 2 {
+			parserError("Expected app bundle identifier and team identifier")
+		}
+
+		// Shortcuts reads the placeholder team identifier as an Apple app, so a third-party
+		// app given without its own resolves to the wrong app.
+		var teamID = "0000000000"
+		if len(app) == 2 {
+			if !teamIdentifierRegex.MatchString(app[1]) {
+				parserError(fmt.Sprintf("Invalid team identifier '%s', expected 10 letters or digits", app[1]))
+			}
+			teamID = app[1]
+		}
+
+		apps = append(apps, map[string]any{
+			"BundleIdentifier": replaceAppID(app[0]),
+			"TeamIdentifier":   teamID,
+		})
+
+		if char != ',' {
+			break
+		}
+		advance()
+	}
+
+	if len(apps) == 1 {
+		return apps[0]
+	}
+	return apps
 }
 
 func printAutomationsDebug() {

@@ -43,6 +43,12 @@
 #trigger battery >50
 #trigger battery <20
 
+// apps opened or closed, one or several: a bundle identifier and team identifier, or an Apple app
+#trigger app opened com.reddit.Reddit 2TDUX39LX8
+#trigger app closed com.reddit.Reddit 2TDUX39LX8
+#trigger app opened music
+#trigger app closed com.reddit.Reddit 2TDUX39LX8, com.burbn.instagram 777W53UFB2, music
+
 alert("Automation ran")
 
 show("✅ All tests passed")
